@@ -33,6 +33,9 @@ export class AuditInterceptor implements NestInterceptor {
       AdminsController: /Doctor/.test(handler) ? 'DOCTOR_PROFILE' : 'ADMIN',
       CoordinatorApplicationController: 'COORDINATOR_APPLICATION',
       CoordinatorController: /Coordinator/.test(handler) ? 'FOLLOWUP_COORDINATOR' : /Reminder/.test(handler) ? 'REMINDER' : /FollowUp/.test(handler) ? 'FOLLOWUP_SCHEDULE' : /Report/.test(handler) ? 'DIAGNOSTIC_REPORT' : /Task|Contact|Decision|Activities|arrangeTest/.test(handler) ? 'COORDINATION_TASK' : /Case/.test(handler) ? 'PATIENT_CASE' : 'TEST_REQUEST',
+      DiagnosticCenterRegistrationController: 'DIAGNOSTIC_CENTER',
+      AdminDiagnosticCentersController: 'DIAGNOSTIC_CENTER',
+      DiagnosticCenterController: /Test$/.test(handler) ? 'DIAGNOSTIC_TEST' : /Booking$/.test(handler) ? 'DIAGNOSTIC_BOOKING' : /Report$/.test(handler) ? 'DIAGNOSTIC_REPORT' : 'DIAGNOSTIC_CENTER',
       PaymentsController: 'PAYMENT',
     };
     const table = routes[context.getClass().name];
@@ -42,6 +45,7 @@ export class AuditInterceptor implements NestInterceptor {
     let id = params.at(-1) ?? req.body?.patientId ?? req.body?.caseId ?? req.body?.paymentId;
     if (handler === 'getOwnProfile' || handler === 'updateOwnProfile') id = req.user?.admin_id;
     if (context.getClass().name === 'CoordinatorController' && /CoordinatorProfile/.test(handler)) id = req.user?.coordinatorId;
+    if (context.getClass().name === 'DiagnosticCenterController' && /Profile|Password/.test(handler)) id = req.user?.centerId;
     let previous: unknown = null;
     if (metadata && primary && id !== undefined) {
       try { previous = await this.dataSource.getRepository(metadata.target).findOne({ where: { [primary]: id } }); } catch {}
