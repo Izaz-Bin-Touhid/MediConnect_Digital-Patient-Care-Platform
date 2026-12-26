@@ -56,8 +56,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
     if (payloads.role === 'diagnostic_center' && typeof payloads.id === 'string') {
       const center = await this.dataSource.getRepository(DiagnosticCenter).findOneBy({ centerId: payloads.id });
-      if (center) {
-        return { id: center.centerId, centerId: center.centerId, role: 'diagnostic_center' };
+      if (center && center.approvalStatus === 'approved' && center.tokenVersion === payloads.tokenVersion) {
+        return { id: center.centerId, centerId: center.centerId, role: 'diagnostic_center', tokenVersion: center.tokenVersion };
       }
       throw new UnauthorizedException('Diagnostic center account not found');
     }

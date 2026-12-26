@@ -1,3 +1,4 @@
+import { DiagnosticCenterModule } from './diagnostic-center/diagnostic-center.module.js';
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
 import { AppController } from './app.controller.js';
@@ -24,6 +25,7 @@ import { AdminsModule } from './admins/admins.module.js';
     PaymentsModule,
     AuthModule,
     CoordinatorModule,
+    DiagnosticCenterModule,
     AuditModule,
   ],
   controllers: [AppController],

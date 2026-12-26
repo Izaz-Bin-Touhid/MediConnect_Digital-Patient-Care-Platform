@@ -19,7 +19,10 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "migration:diagnostic": "npm run build && node scripts/migrate-diagnostic-center.mjs",
+    "test:diagnostic": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-diagnostic-center.ps1",
+    "test:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-diagnostic-center.ps1 -TestFile test/backend-workflow.integration.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

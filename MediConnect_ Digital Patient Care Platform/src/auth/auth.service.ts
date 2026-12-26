@@ -140,14 +140,14 @@ export class AuthService {
   async diagnosticLogin(dto: AccountLoginDto) {
     const center = await this.dataSource.getRepository(DiagnosticCenter).findOne({
       where: { email: dto.email.trim().toLowerCase() },
-      select: { centerId: true, password: true },
+      select: { centerId: true, password: true, approvalStatus: true, tokenVersion: true },
     });
-    if (!center || Buffer.byteLength(dto.password, 'utf8') > 72 ||
+    if (!center || center.approvalStatus !== 'approved' || Buffer.byteLength(dto.password, 'utf8') > 72 ||
         !(await bcrypt.compare(dto.password, center.password))) {
       throw new UnauthorizedException('Invalid email or password');
     }
     const access_token = await this.jwtService.signAsync(
-      { id: center.centerId, role: 'diagnostic_center' },
+      { id: center.centerId, role: 'diagnostic_center', tokenVersion: center.tokenVersion },
       { secret: process.env.JWT_SECRET },
     );
     return { access_token, token_type: 'Bearer', expires_in: 3600 };

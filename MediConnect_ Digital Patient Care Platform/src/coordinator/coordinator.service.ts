@@ -1,3 +1,4 @@
+import { DiagnosticBooking } from '../diagnostic-center/entities/diagnostic-booking.entity.js';
 import { randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
@@ -532,7 +533,7 @@ export class CoordinatorService {
             'A center can only be selected for an accepted test awaiting arrangement',
           );
         }
-        if (!(await manager.existsBy(DiagnosticCenter, { centerId }))) {
+        if (!(await manager.existsBy(DiagnosticCenter, { centerId, approvalStatus: 'approved' }))) {
           throw new NotFoundException('Diagnostic center not found');
         }
         request.center_id = centerId;
@@ -552,6 +553,7 @@ export class CoordinatorService {
           location: true,
           phone: true,
         },
+        where: { approvalStatus: 'approved' },
         order: { centerName: 'ASC', centerId: 'ASC' },
         skip: page.skip,
         take: page.limit,
@@ -644,6 +646,17 @@ export class CoordinatorService {
           throw new ConflictException(
             'This test request is not accepting a report',
           );
+        }
+        const booking = await manager.findOne(DiagnosticBooking, {
+          where: { requestId, centerId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (booking?.status === 'cancelled') {
+          throw new ConflictException('A cancelled booking cannot submit a report');
+        }
+        if (booking) {
+          booking.status = 'completed';
+          await manager.save(booking);
         }
         const existing = await manager.findOneBy(DiagnosticReport, {
           requestId,

@@ -116,3 +116,82 @@ This is a local simulation for the assignment, not a gateway sandbox or a real p
 The fee comes from the selected Doctor's approved profile, never from the request. A successful demo records the full fee as the Doctor's payable amount (no commission), sets `paid_at`, and changes the case from `draft` to `submitted` in the same transaction. Failure is recorded with a zero payable amount, and the case stays `draft`. A failed attempt can be retried with a new payment ID.
 
 Only unpaid draft cases can be paid. Case locking prevents two concurrent successful payments. A failed transaction rolls back the payment and case changes. Draft cases are excluded from Doctor advice/test-request access until payment succeeds.
+
+
+## Diagnostic Centre
+
+The diagnostic-centre module reuses the existing `DIAGNOSTIC_CENTER`, `TEST_REQUEST`
+and `DIAGNOSTIC_REPORT` records. Coordinator imports of the centre/report entities
+remain valid through re-exports; no duplicate centre or report table is created.
+New tables are `DIAGNOSTIC_TEST` and `DIAGNOSTIC_BOOKING`.
+
+### Database upgrade
+
+Local development retains the existing TypeORM synchronization setting. For an
+existing database with synchronization disabled (including `DB_SSL=true`), run:
+
+```powershell
+npm run migration:diagnostic
+```
+
+This command uses the current environment, adds the two centre columns and two new
+tables, and preserves existing records. It does not run automatically at startup.
+All existing/new centres initially have pending approval; an Admin must approve
+before diagnostic login. Existing diagnostic tokens must be replaced by logging
+in again after approval. Do not put real credentials in Postman collections.
+
+### API workflow
+
+1. `POST /diagnostic-center` registers a centre with `centerId`, `centerName`,
+   `email`, `phone`, `password` and `location`. The response never includes the hash.
+2. Admin lists `GET /admins/diagnostic-centers` and approves/rejects via
+   `PATCH /admins/diagnostic-centers/:centerId/verification` with
+   `{ "status": "approved" }` or `{ "status": "rejected" }`.
+3. Login uses the existing `POST /auth/diagnostic-center/login`. All own-centre
+   routes use its bearer token and `diagnostic_center` role.
+4. `GET/PATCH /diagnostic-center/me` manages the profile. Password changes use
+   `PATCH /diagnostic-center/me/password` with `oldPassword`/`newPassword` and
+   invalidate previous sessions.
+5. Catalogue: `POST/GET /diagnostic-center/tests`,
+   `PATCH /diagnostic-center/tests/:testId`. Tests have name, optional description,
+   price and optional isActive. Deactivate instead of deleting referenced tests.
+6. Patient/other authenticated roles browse `GET /diagnostic-centers` and
+   `GET /diagnostic-centers/:centerId/tests`. Only approved centres and active
+   catalogue entries are shown.
+7. Existing patient consent, centre selection and Coordinator arrangement remain
+   unchanged. The centre lists `GET /diagnostic-center/test-requests` and reads
+   `GET /diagnostic-center/test-requests/:requestId` only after arrangement.
+8. `POST /diagnostic-center/bookings` accepts `requestId`, `testId`, `scheduledAt`
+   (future ISO timestamp). The request must be arranged for this centre and the
+   test must be its own active catalogue entry. One booking exists per request.
+   List/detail: `GET /diagnostic-center/bookings[/:bookingId]`.
+9. `PATCH /diagnostic-center/bookings/:bookingId` reschedules a scheduled booking
+   or changes its status to `in_progress`/`cancelled`. A cancelled request can be
+   rebooked with POST, reusing that booking record. Completed bookings are locked.
+10. `POST /diagnostic-center/test-requests/:requestId/report` reuses report
+    submission with `result` and `reportFile`. A report completes any existing
+    non-cancelled booking in the same transaction. Legacy arranged requests with
+    no booking remain supported. `reportFile` is a reference/path, not a binary
+    upload endpoint. The centre lists/reads its reports via
+    `GET /diagnostic-center/reports[/:reportId]`.
+11. Existing Coordinator review/reject/forward routes remain authoritative.
+    Rejected reports can be resubmitted; the same report record is reused.
+
+Own-centre endpoints scope records using the authenticated centre ID. Body fields
+cannot change ownership or approval. Approval revocation and password changes
+invalidate previous diagnostic tokens. List endpoints accept `page` and `limit`;
+new catalogue, booking, report and directory lists return pagination metadata.
+
+### Diagnostic integration tests
+
+```powershell
+npm run test:diagnostic
+```
+
+On Windows this starts a disposable loopback PostgreSQL 18 cluster on a free port,
+runs the built API through real JWT guards, DTO validation and repositories, then
+stops/removes only that test cluster. The application's `.env` database is not used.
+For another PostgreSQL installation, run the script with `-PostgresBin` pointing
+to its bin directory. Tests cover role/ownership boundaries, catalogue, bookings,
+concurrent duplicate booking prevention, report review/resubmission/forwarding,
+password/approval token revocation and an existing-schema migration.
