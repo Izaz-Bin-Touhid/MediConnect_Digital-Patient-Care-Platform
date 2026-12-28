@@ -1,5 +1,5 @@
 import { ChangeDoctorPasswordDto } from './dtos/change-doctor-password.dto.js';
-import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiBody, ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import type { Request } from 'express';
@@ -41,6 +41,22 @@ export class DoctorsController {
     private readonly doctorsService: DoctorsService,
   ) {}
 
+  @ApiBody({
+    type: CreateDoctorDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Register the Doctor',
+        value: {
+          full_name: 'Dr. Samira Islam',
+          email: 'samira.9c42.demo@example.com',
+          password: 'Doctor@9C42',
+          phone: '01894214561',
+        },
+      },
+    },
+  })
   @Post()
   async createDoctor(@Body() doctor: CreateDoctorDto) {
     return await this.doctorsService.createDoctor(doctor);
@@ -104,6 +120,28 @@ export class DoctorsController {
     return await this.doctorsService.getDoctorProfileById(id);
   }
 
+  @ApiBody({
+    type: CreateDoctorAdviceDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Create draft advice',
+        value: {
+          case_id: 'C9C42A',
+          advice_note: 'Demo consultation reviewed. A follow-up discussion is recommended.',
+        },
+      },
+      step2: {
+        summary: 'Create further advice',
+        value: {
+          case_id: 'C9C42A',
+          advice_note:
+            'The demo diagnostic report has been reviewed. A follow-up discussion is recommended.',
+        },
+      },
+    },
+  })
   @Post('advice')
   @ApiBearerAuth()
   @UseGuards(JwtGuards, RolesGuard)
@@ -160,6 +198,19 @@ export class DoctorsController {
     return await this.doctorsService.publishDoctorAdvice(id, req.user.doctor_id);
   }
 
+  @ApiBody({
+    type: UpdateDoctorAdviceDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Edit draft advice',
+        value: {
+          advice_note: 'Demo consultation reviewed. Please check the follow-up schedule.',
+        },
+      },
+    },
+  })
   @Patch('advice/:id')
   @ApiBearerAuth()
   @UseGuards(JwtGuards, RolesGuard)
@@ -187,6 +238,21 @@ export class DoctorsController {
     return await this.doctorsService.deleteDoctorAdvice(id, req.user.doctor_id);
   }
 
+  @ApiBody({
+    type: CreateTestRequestDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Request a diagnostic test',
+        value: {
+          case_id: 'C9C42A',
+          test_type: 'CBC',
+          notes: 'Demo diagnostic test request',
+        },
+      },
+    },
+  })
   @Post('test-requests')
   @ApiBearerAuth()
   @UseGuards(JwtGuards, RolesGuard)
@@ -385,6 +451,24 @@ export class DoctorsController {
     return await this.doctorsService.deleteDoctor(id);
   }
 
+  @ApiBody({
+    type: CreateDoctorProfileDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Create the professional profile',
+        value: {
+          qualification: 'MBBS',
+          specialization: 'General Medicine',
+          experience_years: 5,
+          registration_no: 'DEMO-SAMIRA-9C42',
+          supporting_documents: ['samira-9c42-certificate.pdf'],
+          consultation_fee: 500,
+        },
+      },
+    },
+  })
   @Post('profiles')
   @ApiBearerAuth()
   @UseGuards(JwtGuards, RolesGuard)

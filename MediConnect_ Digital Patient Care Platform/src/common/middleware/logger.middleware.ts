@@ -8,7 +8,7 @@ export class LoggerMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     const startedAt = Date.now();
     const method = req.method;
-    // Do not log query values, headers or request bodies.
+    
     const path = req.originalUrl.split('?')[0];
 
     res.once('finish', () => {

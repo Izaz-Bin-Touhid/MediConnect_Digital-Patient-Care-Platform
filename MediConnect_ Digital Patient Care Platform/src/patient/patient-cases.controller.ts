@@ -18,6 +18,7 @@ import { PatientCasesService } from './patient-cases.service.js';
 import { CreatePatientCaseDto } from './dtos/create-patient-case.dto.js';
 import { UpdatePatientCaseDto } from './dtos/update-patient-case.dto.js';
 import {
+  ApiBody,
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
@@ -30,6 +31,41 @@ import {
 export class PatientCasesController {
   constructor(private readonly patientCasesService: PatientCasesService) {}
 
+  @ApiBody({
+    type: CreatePatientCaseDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps. Replace doctorId 0 with the registered Doctor ID before Execute.',
+    examples: {
+      step1: {
+        summary: 'Create the main consultation case',
+        value: {
+          caseId: 'C9C42A',
+          caseCode: 'MC-9C42-A',
+          doctorId: 0,
+          symptoms: 'Headache',
+          duration: '2 days',
+          age: 25,
+          gender: 'Female',
+          previousIllness: 'None',
+          description: 'Demo consultation case',
+        },
+      },
+      step2: {
+        summary: 'Create a temporary draft',
+        value: {
+          caseId: 'C9C42B',
+          caseCode: 'MC-9C42-B',
+          doctorId: 0,
+          symptoms: 'Headache',
+          duration: '2 days',
+          age: 25,
+          gender: 'Female',
+          previousIllness: 'None',
+          description: 'Temporary unpaid draft for deletion',
+        },
+      },
+    },
+  })
   @UseGuards(JwtGuards, RolesGuard)
   @Roles('patient')
   @Post()
@@ -85,6 +121,20 @@ export class PatientCasesController {
     return await this.patientCasesService.getMyCaseById(req.user.id, id);
   }
 
+  @ApiBody({
+    type: UpdatePatientCaseDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Update the draft case',
+        value: {
+          duration: '3 days',
+          description: 'Updated demo consultation case',
+        },
+      },
+    },
+  })
   @UseGuards(JwtGuards, RolesGuard)
   @Roles('patient')
   @Patch(':id')

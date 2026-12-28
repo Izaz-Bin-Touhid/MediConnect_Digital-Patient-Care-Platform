@@ -17,6 +17,7 @@ import { LoginDto } from './dtos/login.dto.js';
 import { ChangePasswordDto } from './dtos/change-password.dto.js';
 import { JwtGuards } from '../common/guards/jwtGuards.js';
 import {
+  ApiBody,
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
@@ -28,6 +29,23 @@ import {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @ApiBody({
+    type: RegistrationDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Patient registration',
+        value: {
+          patientId: 'P9C42',
+          fullName: 'Nusrat Akter',
+          email: 'nusrat.9c42.demo@example.com',
+          phone: '01794214563',
+          password: 'Patient@9C42',
+        },
+      },
+    },
+  })
   @Post('registration')
   @ApiOperation({ summary: 'Register a patient account' })
   @ApiResponse({ status: 201, description: 'Patient registered successfully' })
@@ -45,6 +63,20 @@ export class AuthController {
     };
   }
 
+  @ApiBody({
+    type: LoginDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Patient login',
+        value: {
+          patientId: 'P9C42',
+          password: 'Patient@9C42',
+        },
+      },
+    },
+  })
   @HttpCode(200)
   @Post('login')
   @ApiOperation({ summary: 'Log in as a patient and receive a JWT' })
@@ -83,6 +115,20 @@ export class AuthController {
     return await this.authService.changePassword(req.user.id, passwords);
   }
 
+  @ApiBody({
+    type: AccountLoginDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Doctor login',
+        value: {
+          email: 'samira.9c42.demo@example.com',
+          password: 'Doctor@9C42',
+        },
+      },
+    },
+  })
   @HttpCode(200)
   @Post('doctor/login')
   @ApiOperation({ summary: 'Log in as a doctor' })
@@ -90,6 +136,20 @@ export class AuthController {
     return await this.authService.doctorLogin(dto);
   }
 
+  @ApiBody({
+    type: AccountLoginDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Admin login',
+        value: {
+          email: 'admin@gmail.com',
+          password: '123456',
+        },
+      },
+    },
+  })
   @HttpCode(200)
   @Post('admin/login')
   @ApiOperation({ summary: 'Log in as an admin' })
@@ -104,6 +164,20 @@ export class AuthController {
     return req.user;
   }
 
+  @ApiBody({
+    type: AccountLoginDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Coordinator login',
+        value: {
+          email: 'rafiq.9c42.demo@example.com',
+          password: 'Coord@9C42',
+        },
+      },
+    },
+  })
   @HttpCode(200)
   @Post('coordinator/login')
   @ApiOperation({ summary: 'Log in as a coordinator' })
@@ -111,6 +185,20 @@ export class AuthController {
     return await this.authService.coordinatorLogin(dto);
   }
 
+  @ApiBody({
+    type: AccountLoginDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps. Use the actual credentials of the selected Diagnostic Center.',
+    examples: {
+      step1: {
+        summary: 'Diagnostic Center login',
+        value: {
+          email: 'ACTUAL_CENTER_EMAIL',
+          password: 'ACTUAL_CENTER_PASSWORD',
+        },
+      },
+    },
+  })
   @HttpCode(200)
   @Post('diagnostic-center/login')
   @ApiOperation({ summary: 'Log in as a diagnostic center' })

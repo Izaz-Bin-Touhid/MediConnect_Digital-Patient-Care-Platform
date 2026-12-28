@@ -1,4 +1,4 @@
-import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiBody, ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ChangeAdminPasswordDto } from './dtos/change-admin-password.dto.js';
 import { CreateAdminDto } from './dtos/create-admin.dto.js';
 import {
@@ -74,6 +74,19 @@ export class AdminsController {
     return await this.adminsService.getDoctorProfileById(id);
   }
 
+  @ApiBody({
+    type: VerifyDoctorDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Approve the Doctor',
+        value: {
+          verification_status: 'APPROVED',
+        },
+      },
+    },
+  })
   @Patch('doctor-profiles/:id/verification')
   async verifyDoctor(
     @Req() req: AdminRequest,

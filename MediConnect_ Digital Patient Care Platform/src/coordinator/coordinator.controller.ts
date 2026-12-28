@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CoordinatorService } from './coordinator.service.js';
 import { ArrangeTestDto } from './dto/arrange-test.dto.js';
 import { RecordDecisionDto } from './dto/record-decision.dto.js';
@@ -48,6 +48,20 @@ import {
 export class CoordinatorApplicationController {
   constructor(private readonly coordinatorService: CoordinatorService) {}
 
+  @ApiBody({
+    type: CreateCoordinatorApplicationDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Submit a public Coordinator application',
+        value: {
+          fullName: 'Rafiq Hasan',
+          phone: '01794214562',
+        },
+      },
+    },
+  })
   @Post()
   @ApiOperation({ security: [] })
   async apply(@Body() dto: CreateCoordinatorApplicationDto) {
@@ -91,6 +105,21 @@ export class AdminCoordinatorApplicationsController {
     return await this.coordinatorService.listApplications(page);
   }
 
+  @ApiBody({
+    type: ApproveCoordinatorApplicationDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Approve the application',
+        value: {
+          email: 'rafiq.9c42.demo@example.com',
+          password: 'Coord@9C42',
+          staffId: 'STF9C42',
+        },
+      },
+    },
+  })
   @Patch(':applicationId/approve')
   @ApiOperation({ summary: 'Approve a coordinator application and create the coordinator account' })
   async approve(
@@ -184,6 +213,19 @@ export class CoordinatorController {
     return await this.coordinatorService.getCase(actor.sub, caseId);
   }
 
+  @ApiBody({
+    type: AssignCaseDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Assign the case',
+        value: {
+          coordinatorId: 'ACTUAL_COORDINATOR_ID',
+        },
+      },
+    },
+  })
   @Patch('cases/:caseId/assignment')
   @Roles('ADMIN')
   async assignCase(
@@ -219,6 +261,20 @@ export class CoordinatorController {
     );
   }
 
+  @ApiBody({
+    type: SubmitReportDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Submit the report',
+        value: {
+          result: 'Demo diagnostic report submitted',
+          reportFile: 'cbc-report-9c42.pdf',
+        },
+      },
+    },
+  })
   @Post('test-requests/:requestId/report')
   @Roles('diagnostic_center')
   async submitReport(
@@ -303,6 +359,19 @@ export class CoordinatorController {
     );
   }
 
+  @ApiBody({
+    type: RecordDecisionDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Record patient consent',
+        value: {
+          decision: 'accepted',
+        },
+      },
+    },
+  })
   @Patch('tasks/:taskId/decision')
   async recordDecision(
     @CurrentUser() actor: AuthActor,
@@ -339,6 +408,19 @@ export class CoordinatorController {
     return await this.coordinatorService.listPatientRequests(actor.sub, page);
   }
 
+  @ApiBody({
+    type: ArrangeTestDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Select the center',
+        value: {
+          centerId: 'ACTUAL_CENTER_ID',
+        },
+      },
+    },
+  })
   @Patch('test-requests/:requestId/center')
   @Roles('patient')
   async selectCenter(
@@ -370,6 +452,19 @@ export class CoordinatorController {
     return await this.coordinatorService.getReport(actor.sub, taskId);
   }
 
+  @ApiBody({
+    type: ReviewReportDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Verify the report',
+        value: {
+          checkStatus: 'verified',
+        },
+      },
+    },
+  })
   @Patch('tasks/:taskId/report')
   async reviewReport(
     @CurrentUser() actor: AuthActor,
@@ -391,6 +486,22 @@ export class CoordinatorController {
     return await this.coordinatorService.forwardReport(actor.sub, taskId);
   }
 
+  @ApiBody({
+    type: CreateFollowUpDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Create a follow-up schedule',
+        value: {
+          caseId: 'C9C42A',
+          followupDate: '2026-11-25',
+          followupTime: '15:00',
+          note: 'Demo follow-up consultation',
+        },
+      },
+    },
+  })
   @Post('follow-ups')
   async createFollowUp(
     @CurrentUser() actor: AuthActor,
@@ -437,6 +548,19 @@ export class CoordinatorController {
     return await this.coordinatorService.deleteFollowUp(actor.sub, followupId);
   }
 
+  @ApiBody({
+    type: CreateReminderDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Create a reminder',
+        value: {
+          message: 'Your follow-up consultation is scheduled. Please check your dashboard.',
+        },
+      },
+    },
+  })
   @Post('follow-ups/:followupId/reminders')
   async createReminder(
     @CurrentUser() actor: AuthActor,
@@ -476,6 +600,19 @@ export class CoordinatorController {
     );
   }
 
+  @ApiBody({
+    type: UpdateReminderDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Record reminder status',
+        value: {
+          responseStatus: 'sent',
+        },
+      },
+    },
+  })
   @Patch('follow-ups/:followupId/reminders/:reminderId')
   async updateReminder(
     @CurrentUser() actor: AuthActor,

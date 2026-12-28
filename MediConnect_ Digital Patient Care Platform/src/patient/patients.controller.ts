@@ -19,6 +19,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtGuards } from '../common/guards/jwtGuards.js';
 import {
+  ApiBody,
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
@@ -95,6 +96,25 @@ export class PatientsController {
     };
   }
 
+  @ApiBody({
+    type: UpdatePatientDto,
+    description:
+      'Presentation sample. Replace any ACTUAL_ ID placeholders with values returned by previous steps.',
+    examples: {
+      step1: {
+        summary: 'Update the Patient profile',
+        value: {
+          phone: '01794214564',
+        },
+      },
+      step2: {
+        summary: 'Record an auditable profile change',
+        value: {
+          phone: '01794214565',
+        },
+      },
+    },
+  })
   @UseGuards(JwtGuards, RolesGuard)
   @Roles('patient')
   @Patch('updatePatientPartially/:id')
