@@ -10,6 +10,7 @@ import type { Admins } from './entities/admins.entity.js';
 import { AdminsService } from './admins.service.js';
 import { VerifyDoctorDto } from './dtos/verify-doctor.dto.js';
 import { UpdateAdminDto } from './dtos/update-admin.dto.js';
+import { ListCasesDto } from './dtos/list-cases.dto.js';
 import { JwtGuards } from '../common/guards/jwtGuards.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -28,6 +29,12 @@ export class AdminsController {
   @ApiOperation({ summary: 'View overall user, doctor verification, case and demo payment counts' })
   async getSummary() {
     return await this.adminsService.getSummary();
+  }
+
+  @Get('cases')
+  @ApiOperation({ summary: 'List patient cases, optionally by status or missing coordinator' })
+  async getCases(@Query() query: ListCasesDto) {
+    return await this.adminsService.getCases(query);
   }
 
   @Post()

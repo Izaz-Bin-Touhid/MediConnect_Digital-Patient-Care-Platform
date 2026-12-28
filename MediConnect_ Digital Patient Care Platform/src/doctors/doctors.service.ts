@@ -58,6 +58,7 @@ export class DoctorsService {
     try {
       const doctor = this.doctorRepo.create({
         ...dto,
+        email: dto.email.toLowerCase(),
         password: hashedPassword,
       });
 
@@ -125,7 +126,10 @@ export class DoctorsService {
     await this.getDoctorById(id);
 
     try {
-      const result = await this.doctorRepo.update(id, dto);
+      const result = await this.doctorRepo.update(id, {
+        ...dto,
+        email: dto.email?.toLowerCase(),
+      });
 
       if (!result.affected) {
         throw new NotFoundException(
@@ -322,7 +326,10 @@ export class DoctorsService {
 
   async createDoctorAdvice(dto: CreateDoctorAdviceDto, doctorId: number) {
     await this.checkApprovedDoctor(doctorId);
-    await this.checkCaseOwner(dto.case_id, doctorId);
+    const patientCase = await this.checkCaseOwner(dto.case_id, doctorId);
+    if (patientCase.status === 'closed') {
+      throw new ConflictException('This case is closed');
+    }
     const advice = this.adviceRepo.create(dto);
     return await this.adviceRepo.save(advice);
   }
@@ -417,6 +424,9 @@ export class DoctorsService {
       });
       if (!patientCase) {
         throw new NotFoundException('Patient case not found');
+      }
+      if (patientCase.status === 'closed') {
+        throw new ConflictException('This case is closed');
       }
       const request = await manager.save(manager.create(TestRequest, {
         ...dto,
@@ -520,7 +530,7 @@ export class DoctorsService {
   // Only authentication may load the password hash.
   async getDoctorForLogin(email: string): Promise<Doctors | null> {
     return await this.doctorRepo.findOne({
-      where: { email },
+      where: { email: email.toLowerCase() },
       select: {
         doctor_id: true,
         password: true,
@@ -531,6 +541,13 @@ export class DoctorsService {
   async getDoctorForToken(id: number): Promise<Doctors | null> {
     return await this.doctorRepo.findOne({
       where: { doctor_id: id },
+      select: {
+        doctor_id: true,
+        full_name: true,
+        email: true,
+        phone: true,
+        password: true,
+      },
     });
   }
 

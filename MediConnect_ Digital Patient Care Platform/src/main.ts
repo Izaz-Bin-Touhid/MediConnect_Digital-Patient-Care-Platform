@@ -1,6 +1,8 @@
 import { NestFactory, HttpAdapterHost } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import { parseCorsOrigins } from './config/cors.js';
 import { AppModule } from './app.module.js';
 import { DatabaseExceptionFilter } from './common/filters/database-exception.filter.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
@@ -8,6 +10,10 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor.
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const corsOrigins = parseCorsOrigins(app.get(ConfigService).get('CORS_ORIGINS'));
+  if (corsOrigins.length) {
+    app.enableCors({ origin: corsOrigins });
+  }
   const httpAdapterHost = app.get(HttpAdapterHost);
   app.useGlobalFilters(
     new HttpExceptionFilter(httpAdapterHost),

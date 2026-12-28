@@ -17,6 +17,8 @@ import { Patients } from '../patient/entities/patients.entity.js';
 import { RegistrationDto } from './dtos/registration.dto.js';
 import { LoginDto } from './dtos/login.dto.js';
 import { ChangePasswordDto } from './dtos/change-password.dto.js';
+import { LoginAttemptsService } from './login-attempts.service.js';
+import { passwordFingerprint } from './password-fingerprint.js';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +28,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly doctorsService: DoctorsService,
     private readonly adminsService: AdminsService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   async registration(patient: RegistrationDto): Promise<Patients> {
@@ -33,6 +36,16 @@ export class AuthService {
     patient.password = newPass;
 
     return await this.patientsService.createPatient({ ...patient });
+  }
+
+  // Every role logs in through here so failed attempts are limited the same way.
+  async limitedLogin<T>(
+    role: string,
+    account: string,
+    ip: string,
+    login: () => Promise<T>,
+  ): Promise<T> {
+    return await this.loginAttempts.run(role, account.trim().toLowerCase(), ip, login);
   }
 
   async login(loginDto: LoginDto): Promise<string> {
@@ -50,6 +63,7 @@ export class AuthService {
       id: patient.patientId,
       email: patient.email,
       role: patient.role,
+      pwd: passwordFingerprint(patient.password),
     };
     return await this.jwtService.sign(payloads, {
       secret: process.env.JWT_SECRET,
@@ -92,7 +106,7 @@ export class AuthService {
     }
 
     const access_token = await this.jwtService.signAsync(
-      { sub: doctor.doctor_id, role: 'DOCTOR' },
+      { sub: doctor.doctor_id, role: 'DOCTOR', pwd: passwordFingerprint(doctor.password) },
       { secret: process.env.JWT_SECRET },
     );
 
@@ -107,7 +121,7 @@ export class AuthService {
     }
 
     const access_token = await this.jwtService.signAsync(
-      { sub: admin.admin_id, role: 'ADMIN' },
+      { sub: admin.admin_id, role: 'ADMIN', pwd: passwordFingerprint(admin.password) },
       { secret: process.env.JWT_SECRET },
     );
 

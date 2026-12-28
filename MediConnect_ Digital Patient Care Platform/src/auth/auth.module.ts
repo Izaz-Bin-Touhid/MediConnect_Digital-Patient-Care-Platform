@@ -5,6 +5,7 @@ import { AdminsModule } from '../admins/admins.module.js';
 import { PatientsModule } from '../patient/patients.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginAttemptsService } from './login-attempts.service.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtGuards } from '../common/guards/jwtGuards.js';
 import { JwtStrategy } from './jwtStrategy.strategy.js';
@@ -22,7 +23,7 @@ import { JwtStrategy } from './jwtStrategy.strategy.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtGuards, JwtStrategy, RolesGuard],
+  providers: [AuthService, LoginAttemptsService, JwtGuards, JwtStrategy, RolesGuard],
   exports: [AuthService],
 })
 export class AuthModule {}

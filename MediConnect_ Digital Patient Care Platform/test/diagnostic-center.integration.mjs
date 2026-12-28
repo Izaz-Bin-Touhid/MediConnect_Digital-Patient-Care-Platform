@@ -33,6 +33,8 @@ const { CoordinatorProfile } =
   await import('../dist/coordinator/entities/coordinator-profile.entity.js');
 const { TestRequest } =
   await import('../dist/doctors/entities/test-request.entity.js');
+const { passwordFingerprint } =
+  await import('../dist/auth/password-fingerprint.js');
 const { DiagnosticCenter } =
   await import('../dist/diagnostic-center/entities/diagnostic-center-profile.entity.js');
 const { DiagnosticBooking } =
@@ -44,7 +46,7 @@ const { CoordinationTask } =
 const { DiagnosticCenter1796500000000 } =
   await import('../dist/database/migrations/1796500000000-diagnostic-center.js');
 
-test(
+await test(
   'Diagnostic centre API and existing coordinator workflow',
   { timeout: 60000 },
   async (t) => {
@@ -116,13 +118,21 @@ test(
         });
       const token = (payload) =>
         jwt.signAsync(payload, { secret: process.env.JWT_SECRET });
-      const adminToken = await token({ sub: admin.admin_id, role: 'ADMIN' });
+      const adminToken = await token({
+        sub: admin.admin_id,
+        role: 'ADMIN',
+        pwd: passwordFingerprint(hash),
+      });
       const coordToken = await token({
         id: 'COORDTEST',
         role: 'coordinator',
         tokenVersion: 0,
       });
-      const patientToken = await token({ id: 'PATTEST1', role: 'patient' });
+      const patientToken = await token({
+        id: 'PATTEST1',
+        role: 'patient',
+        pwd: passwordFingerprint(hash),
+      });
       const http = request(app.getHttpServer());
       const call = (method, path, body, bearer) => {
         let req = http[method](path);

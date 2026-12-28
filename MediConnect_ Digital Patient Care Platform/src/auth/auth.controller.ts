@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Patch,
   Post,
   Req,
@@ -98,8 +99,10 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 401, description: 'Invalid patient ID or password' })
-  async login(@Body() loginDto: LoginDto): Promise<string> {
-    return await this.authService.login(loginDto);
+  async login(@Body() loginDto: LoginDto, @Ip() ip: string): Promise<string> {
+    return await this.authService.limitedLogin('patient', loginDto.patientId, ip, () =>
+      this.authService.login(loginDto),
+    );
   }
 
   @UseGuards(JwtGuards, RolesGuard)
@@ -132,8 +135,10 @@ export class AuthController {
   @HttpCode(200)
   @Post('doctor/login')
   @ApiOperation({ summary: 'Log in as a doctor' })
-  async doctorLogin(@Body() dto: AccountLoginDto) {
-    return await this.authService.doctorLogin(dto);
+  async doctorLogin(@Body() dto: AccountLoginDto, @Ip() ip: string) {
+    return await this.authService.limitedLogin('doctor', dto.email, ip, () =>
+      this.authService.doctorLogin(dto),
+    );
   }
 
   @ApiBody({
@@ -153,8 +158,10 @@ export class AuthController {
   @HttpCode(200)
   @Post('admin/login')
   @ApiOperation({ summary: 'Log in as an admin' })
-  async adminLogin(@Body() dto: AccountLoginDto) {
-    return await this.authService.adminLogin(dto);
+  async adminLogin(@Body() dto: AccountLoginDto, @Ip() ip: string) {
+    return await this.authService.limitedLogin('admin', dto.email, ip, () =>
+      this.authService.adminLogin(dto),
+    );
   }
 
   @Get('me')
@@ -181,8 +188,10 @@ export class AuthController {
   @HttpCode(200)
   @Post('coordinator/login')
   @ApiOperation({ summary: 'Log in as a coordinator' })
-  async coordinatorLogin(@Body() dto: AccountLoginDto) {
-    return await this.authService.coordinatorLogin(dto);
+  async coordinatorLogin(@Body() dto: AccountLoginDto, @Ip() ip: string) {
+    return await this.authService.limitedLogin('coordinator', dto.email, ip, () =>
+      this.authService.coordinatorLogin(dto),
+    );
   }
 
   @ApiBody({
@@ -202,8 +211,10 @@ export class AuthController {
   @HttpCode(200)
   @Post('diagnostic-center/login')
   @ApiOperation({ summary: 'Log in as a diagnostic center' })
-  async diagnosticLogin(@Body() dto: AccountLoginDto) {
-    return await this.authService.diagnosticLogin(dto);
+  async diagnosticLogin(@Body() dto: AccountLoginDto, @Ip() ip: string) {
+    return await this.authService.limitedLogin('diagnostic_center', dto.email, ip, () =>
+      this.authService.diagnosticLogin(dto),
+    );
   }
 
   @Post('coordinator/logout')

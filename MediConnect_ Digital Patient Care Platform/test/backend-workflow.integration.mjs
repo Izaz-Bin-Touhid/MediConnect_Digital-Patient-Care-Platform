@@ -21,7 +21,7 @@ const { ResponseInterceptor } = await import('../dist/common/interceptors/respon
 const { Admins } = await import('../dist/admins/entities/admins.entity.js');
 const { AuditLog } = await import('../dist/audit/entities/audit-log.entity.js');
 
-test('Full backend: patient, doctor, admin, coordinator and diagnostic centre', { timeout: 90000 }, async (t) => {
+await test('Full backend: patient, doctor, admin, coordinator and diagnostic centre', { timeout: 90000 }, async (t) => {
   const app = await NestFactory.create(AppModule, { logger: false });
   try {
     const adapter = app.get(HttpAdapterHost);
@@ -46,6 +46,7 @@ test('Full backend: patient, doctor, admin, coordinator and diagnostic centre', 
     let admin, patient, otherPatient, doctor, coordinator, center;
     let doctorId, profileId, coordinatorId, testId, requestId, taskId, bookingId, reportId, adviceId, followupId, reminderId;
     const caseId = 'CASEFLOW1';
+    const futureDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     await t.test('real registration/login, profile submission and admin approval', async () => {
       admin = (await api('post', '/auth/admin/login', { email: 'root@example.com', password: 'Test@12345' })).data.access_token;
       for (const id of ['PATFLOW1', 'PATFLOW2']) {
@@ -124,7 +125,7 @@ test('Full backend: patient, doctor, admin, coordinator and diagnostic centre', 
       await api('get', '/patient-cases/'+caseId+'/advice', undefined, otherPatient, 404);
     });
     await t.test('follow-up, reminder status, patient visibility and completion outcome', async () => {
-      const follow = await api('post', '/coordinator/follow-ups', { caseId, followupDate: '2027-01-10', followupTime: '09:00', note: 'Review progress' }, coordinator, 201);
+      const follow = await api('post', '/coordinator/follow-ups', { caseId, followupDate: futureDate, followupTime: '09:00', note: 'Review progress' }, coordinator, 201);
       followupId = follow.data.followupId;
       const reminder = await api('post', '/coordinator/follow-ups/'+followupId+'/reminders', { message: 'Your follow-up is scheduled' }, coordinator, 201);
       reminderId = reminder.data.reminderId;
@@ -148,6 +149,121 @@ test('Full backend: patient, doctor, admin, coordinator and diagnostic centre', 
       assert.ok(await db.getRepository(AuditLog).count() > 10);
       await api('post', '/auth/coordinator/logout', undefined, coordinator);
       await api('get', '/coordinator/profile', undefined, coordinator, 401);
+    });
+    await t.test('emails ignore letter case for registration, update and login', async () => {
+      await api('post', '/auth/doctor/login', { email: 'Flow-Doctor@Example.com', password: 'Test@12345' });
+      await api('post', '/auth/admin/login', { email: 'ROOT@example.com', password: 'Test@12345' });
+      await api('post', '/doctors', { full_name: 'Copy Doctor', email: 'FLOW-doctor@example.com', phone: '01700000002', password: 'Test@12345' }, undefined, 409);
+      await api('post', '/auth/registration', { patientId: 'PATFLOW3', fullName: 'Copy Patient', email: 'PATFLOW1@example.com', phone: '01700000001', password: 'Test@12345' }, undefined, 409);
+      await api('patch', '/patients/updatePatientPartially/PATFLOW2', { email: 'PATFLOW1@example.com' }, otherPatient, 409);
+      assert.equal((await api('patch', '/patients/updatePatientPartially/PATFLOW2', { email: 'New.Mail@Example.com' }, otherPatient)).data.email, 'new.mail@example.com');
+      assert.equal((await api('patch', '/doctors/'+doctorId, { email: 'Flow-Doctor2@Example.com' }, doctor)).data.email, 'flow-doctor2@example.com');
+      await api('patch', '/doctors/'+doctorId, { phone: '01700000009' }, doctor);
+      await api('post', '/auth/doctor/login', { email: 'flow-doctor2@example.com', password: 'Test@12345' });
+      const updated = await api('patch', '/admins/me', { email: 'Root2@Example.com' }, admin);
+      assert.equal(updated.data.email, 'root2@example.com');
+      assert.equal(updated.data.password, undefined);
+    });
+    await t.test('a case needs a doctor with an approved profile', async () => {
+      const created = await api('post', '/doctors', { full_name: 'Unapproved Doctor', email: 'unapproved@example.com', phone: '01700000005', password: 'Test@12345' }, undefined, 201);
+      await api('post', '/patient-cases', { caseId: 'CASEFLOW2', caseCode: 'FLOW-CASE-002', doctorId: created.data.doctor_id, symptoms: 'Headache', duration: '2 days', age: 25, gender: 'Female' }, patient, 409);
+      await api('get', '/patient-cases/CASEFLOW2', undefined, patient, 404);
+    });
+    await t.test('new follow-up slots must be in the future', async () => {
+      coordinator = (await api('post', '/auth/coordinator/login', { email: 'flow-coord@example.com', password: 'Test@12345' })).data.access_token;
+      const slot = { caseId, followupDate: '2001-01-01', followupTime: '09:00', note: 'Old date' };
+      await api('post', '/coordinator/follow-ups', slot, coordinator, 400);
+      const follow = await api('post', '/coordinator/follow-ups', { ...slot, followupDate: futureDate }, coordinator, 201);
+      const path = '/coordinator/follow-ups/'+follow.data.followupId;
+      await api('patch', path, { followupDate: '2001-01-01' }, coordinator, 400);
+      await db.query('UPDATE "FOLLOWUP_SCHEDULE" SET followup_date = $1 WHERE followup_id = $2', ['2001-01-01', follow.data.followupId]);
+      await api('patch', path, { status: 'completed', outcome: 'Seen late' }, coordinator);
+    });
+    await t.test('changing a password ends older sessions without exposing the hash', async () => {
+      for (const token of [patient, doctor, admin]) {
+        const me = await api('get', '/auth/me', undefined, token);
+        assert.equal(me.data.password, undefined);
+        assert.equal(me.data.pwd, undefined);
+      }
+      await api('patch', '/auth/change-password', { oldPassword: 'Test@12345', newPassword: 'Fresh@12345' }, patient);
+      await api('patch', '/doctors/me/password', { current_password: 'Test@12345', new_password: 'Fresh@12345' }, doctor);
+      await api('patch', '/admins/me/password', { current_password: 'Test@12345', new_password: 'Fresh@12345' }, admin);
+      for (const token of [patient, doctor, admin]) await api('get', '/auth/me', undefined, token, 401);
+      patient = (await api('post', '/auth/login', { patientId: 'PATFLOW1', password: 'Fresh@12345' })).data;
+      doctor = (await api('post', '/auth/doctor/login', { email: 'flow-doctor2@example.com', password: 'Fresh@12345' })).data.access_token;
+      admin = (await api('post', '/auth/admin/login', { email: 'root2@example.com', password: 'Fresh@12345' })).data.access_token;
+      for (const token of [patient, doctor, admin]) await api('get', '/auth/me', undefined, token);
+    });
+    await t.test('repeated failed logins are limited per account', async () => {
+      const wrong = { email: 'root2@example.com', password: 'Wrong@12345' };
+      for (let i = 0; i < 4; i++) await api('post', '/auth/admin/login', wrong, undefined, 401);
+      await api('post', '/auth/admin/login', { ...wrong, password: 'Fresh@12345' });
+      const results = await Promise.all(Array.from({ length: 12 }, () => http.post('/auth/admin/login').send(wrong)));
+      assert.equal(results.filter(res => res.status === 401).length, 5);
+      assert.equal(results.filter(res => res.status === 429).length, 7);
+      await api('post', '/auth/admin/login', { email: 'ROOT2@example.com', password: 'Fresh@12345' }, undefined, 429);
+      await api('post', '/auth/doctor/login', { email: 'flow-doctor2@example.com', password: 'Fresh@12345' });
+    });
+    await t.test('admin lists cases and finds those without a coordinator', async () => {
+      await api('post', '/patient-cases', { caseId: 'CASEFLOW3', caseCode: 'FLOW-CASE-003', doctorId, symptoms: 'Private detail', duration: '1 day', age: 25, gender: 'Female' }, patient, 201);
+      const all = await api('get', '/admins/cases?limit=1', undefined, admin);
+      assert.equal(all.meta.total, 2);
+      assert.equal(all.data.length, 1);
+      const free = await api('get', '/admins/cases?unassigned=true&status=draft', undefined, admin);
+      assert.deepEqual(free.data.map(row => row.caseId), ['CASEFLOW3']);
+      assert.equal(free.data[0].symptoms, undefined);
+      const taken = await api('get', '/admins/cases?unassigned=false', undefined, admin);
+      assert.deepEqual(taken.data.map(row => row.caseId), [caseId]);
+      assert.equal(taken.data[0].coordinator.coordinatorId, coordinatorId);
+      assert.equal(JSON.stringify(taken.data).includes('$2'), false);
+      await api('get', '/admins/cases?status=unknown', undefined, admin, 400);
+      await api('get', '/admins/cases', undefined, coordinator, 403);
+    });
+    await t.test('only a finished case can be completed, and it then stays closed', async () => {
+      const path = '/coordinator/cases/'+caseId+'/complete';
+      await api('patch', path, undefined, doctor, 403);
+      await api('patch', path, undefined, admin, 403);
+      await api('patch', '/coordinator/cases/CASEFLOW3/complete', undefined, coordinator, 404);
+      await api('post', '/coordinator/accounts', { fullName: 'Second Coordinator', email: 'coord2@example.com', phone: '01700000006', staffId: 'STAFF-2', password: 'Test@12345' }, admin, 201);
+      const second = (await api('post', '/auth/coordinator/login', { email: 'coord2@example.com', password: 'Test@12345' })).data.access_token;
+      await api('patch', path, undefined, second, 404);
+
+      await db.query('UPDATE "PATIENT_CASE" SET status = $1 WHERE case_id = $2', ['submitted', caseId]);
+      await api('patch', path, undefined, coordinator, 409);
+      await db.query('UPDATE "PATIENT_CASE" SET status = $1 WHERE case_id = $2', ['ADVICE_GIVEN', caseId]);
+
+      const extra = await api('post', '/doctors/test-requests', { case_id: caseId, test_type: 'X-ray' }, doctor, 201);
+      await api('patch', path, undefined, coordinator, 409);
+      const task = (await api('get', '/coordinator/tasks', undefined, coordinator)).data.find(row => row.requestId === extra.data.request_id);
+      await api('patch', '/coordinator/tasks/'+task.taskId+'/decision', { decision: 'declined' }, coordinator);
+
+      const slot = { caseId, followupDate: futureDate, followupTime: '09:00', note: 'Last check' };
+      const open = await api('post', '/coordinator/follow-ups', slot, coordinator, 201);
+      await api('patch', path, undefined, coordinator, 409);
+      await api('patch', '/coordinator/follow-ups/'+open.data.followupId, { status: 'cancelled' }, coordinator);
+
+      // Closing and scheduling together must never leave a closed case with an open follow-up.
+      const [closing, scheduling] = await Promise.all([
+        http.patch(path).set('Authorization', `Bearer ${coordinator}`),
+        http.post('/coordinator/follow-ups').set('Authorization', `Bearer ${coordinator}`).send(slot),
+      ]);
+      assert.deepEqual([closing.status, scheduling.status].sort(), closing.status === 200 ? [200, 409] : [201, 409]);
+      if (scheduling.status === 201) {
+        await api('patch', '/coordinator/follow-ups/'+scheduling.body.data.followupId, { status: 'cancelled' }, coordinator);
+        await api('patch', path, undefined, coordinator);
+      }
+
+      await api('patch', path, undefined, coordinator, 409);
+      assert.equal((await api('get', '/patient-cases/'+caseId, undefined, patient)).data.status, 'closed');
+      assert.equal((await api('get', '/patients/dashboard', undefined, patient)).data.closedCases, 1);
+      await api('post', '/coordinator/follow-ups', slot, coordinator, 409);
+      await api('patch', '/coordinator/follow-ups/'+open.data.followupId, { status: 'scheduled' }, coordinator, 409);
+      await api('post', '/doctors/test-requests', { case_id: caseId, test_type: 'CBC' }, doctor, 409);
+      await api('post', '/coordinator/cases/'+caseId+'/test-requests', { testType: 'CBC', notes: 'Again' }, doctor, 409);
+      await api('post', '/doctors/advice', { case_id: caseId, advice_note: 'More' }, doctor, 409);
+      await api('patch', '/coordinator/cases/'+caseId+'/assignment', { coordinatorId }, admin, 409);
+      const closed = await db.getRepository(AuditLog).findOneBy({ entity: 'PATIENT_CASE', entityId: caseId, action: 'PATCH', role: 'coordinator' });
+      assert.ok(closed);
       console.log(`Verified HTTP requests: ${checks}`);
     });
   } finally { await app.close(); }

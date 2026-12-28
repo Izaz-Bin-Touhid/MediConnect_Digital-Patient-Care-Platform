@@ -62,6 +62,9 @@ export class PatientsService {
     const adviceGivenCases = await this.casesRepo.count({
       where: { patient: { patientId }, status: 'ADVICE_GIVEN' },
     });
+    const closedCases = await this.casesRepo.count({
+      where: { patient: { patientId }, status: 'closed' },
+    });
     const payments = await this.paymentsRepo.find({
       where: { patientCase: { patient: { patientId } }, paymentStatus: 'success' },
       select: { paymentId: true, amount: true },
@@ -97,6 +100,7 @@ export class PatientsService {
       draftCases,
       submittedCases,
       adviceGivenCases,
+      closedCases,
       successfulPayments: payments.length,
       totalPaidAmount: (totalPaidInPaisa / 100).toFixed(2),
       upcomingFollowUps,
@@ -104,6 +108,7 @@ export class PatientsService {
   }
 
   async createPatient(patient: CreatePatientDto): Promise<Patients> {
+    const email = patient.email.toLowerCase();
     const existingPatient = await this.patientsRepo.findOne({
       where: { patientId: patient.patientId },
     });
@@ -113,7 +118,7 @@ export class PatientsService {
     }
 
     const existingEmail = await this.patientsRepo.findOne({
-      where: { email: patient.email },
+      where: { email },
     });
 
     if (existingEmail) {
@@ -123,6 +128,7 @@ export class PatientsService {
     try {
       const patientEntity = await this.patientsRepo.create({
         ...patient,
+        email,
         role: 'patient',
       });
       return await this.patientsRepo.save(patientEntity);
@@ -179,9 +185,10 @@ export class PatientsService {
     ) {
       throw new BadRequestException('Provide a field to update');
     }
-    if (patient.email !== undefined) {
+    const email = patient.email?.toLowerCase();
+    if (email !== undefined) {
       const duplicate = await this.patientsRepo.findOne({
-        where: { email: patient.email },
+        where: { email },
       });
       if (duplicate && duplicate.patientId !== id) {
         throw new ConflictException('Patient email already exists');
@@ -191,7 +198,7 @@ export class PatientsService {
     try {
       result = await this.patientsRepo.update(id, {
         fullName: patient.fullName,
-        email: patient.email,
+        email,
         phone: patient.phone,
       });
     } catch (error) {

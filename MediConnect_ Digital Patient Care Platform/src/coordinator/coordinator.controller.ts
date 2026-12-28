@@ -235,6 +235,15 @@ export class CoordinatorController {
     return await this.coordinatorService.assignCase(caseId, dto.coordinatorId);
   }
 
+  @Patch('cases/:caseId/complete')
+  @ApiOperation({ summary: 'Close an assigned case once advice, tests and follow-ups are finished' })
+  async completeCase(
+    @CurrentUser() actor: AuthActor,
+    @Param('caseId') caseId: string,
+  ) {
+    return await this.coordinatorService.completeCase(actor.sub, caseId);
+  }
+
   @Post('cases/:caseId/test-requests')
   @Roles('DOCTOR')
   async createTestRequest(

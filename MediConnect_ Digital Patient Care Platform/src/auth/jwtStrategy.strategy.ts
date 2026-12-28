@@ -7,6 +7,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PatientsService } from '../patient/patients.service.js';
+import { matchesPasswordFingerprint } from './password-fingerprint.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -39,6 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (!patient || patient.role !== 'patient') {
         throw new UnauthorizedException('Patient account not found');
       }
+      this.checkPasswordUnchanged(payloads.pwd, patient.password);
 
       return {
         id: patient.patientId,
@@ -69,15 +71,25 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payloads.role === 'DOCTOR') {
       const doctor = await this.doctorsService.getDoctorForToken(payloads.sub);
       if (doctor) {
-        return { ...doctor, role: 'DOCTOR' };
+        const { password, ...account } = doctor;
+        this.checkPasswordUnchanged(payloads.pwd, password);
+        return { ...account, role: 'DOCTOR' };
       }
     } else if (payloads.role === 'ADMIN') {
       const admin = await this.adminsService.getAdminForToken(payloads.sub);
       if (admin) {
-        return { ...admin, role: 'ADMIN' };
+        const { password, ...account } = admin;
+        this.checkPasswordUnchanged(payloads.pwd, password);
+        return { ...account, role: 'ADMIN' };
       }
     }
 
     throw new UnauthorizedException('Invalid token or account no longer exists');
+  }
+
+  private checkPasswordUnchanged(fingerprint: unknown, passwordHash: string) {
+    if (!matchesPasswordFingerprint(fingerprint, passwordHash)) {
+      throw new UnauthorizedException('Session expired. Please log in again');
+    }
   }
 }

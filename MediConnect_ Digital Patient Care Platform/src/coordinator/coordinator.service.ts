@@ -14,6 +14,7 @@ import {
   EntityManager,
   In,
   IsNull,
+  Not,
   QueryFailedError,
   Repository,
 } from 'typeorm';
@@ -305,6 +306,41 @@ export class CoordinatorService {
     }
   }
 
+  async completeCase(
+    coordinatorId: string,
+    caseId: string,
+  ): Promise<PatientCases> {
+    try {
+      return await this.auditService.transaction(async (manager) => {
+        const patientCase = await this.lockCase(manager, caseId);
+        if (patientCase.coordinatorId !== coordinatorId) {
+          throw new NotFoundException('Assigned case not found');
+        }
+        this.requireOpenCase(patientCase);
+        if (patientCase.status !== 'ADVICE_GIVEN') {
+          throw new ConflictException(
+            'The doctor must publish advice before the case can be completed',
+          );
+        }
+        if (
+          await manager.existsBy(TestRequest, {
+            case_id: caseId,
+            status: Not(In(['declined', 'report_forwarded'])),
+          })
+        ) {
+          throw new ConflictException('This case still has an unfinished test request');
+        }
+        if (await manager.existsBy(FollowUpSchedule, { caseId, status: 'scheduled' })) {
+          throw new ConflictException('This case still has a scheduled follow-up');
+        }
+        patientCase.status = 'closed';
+        return manager.save(patientCase);
+      });
+    } catch (error) {
+      return this.handleDatabaseError(error);
+    }
+  }
+
   async createTestRequest(
     doctorId: string,
     caseId: string,
@@ -316,6 +352,7 @@ export class CoordinatorService {
         if (patientCase.doctorId !== Number(doctorId)) {
           throw new NotFoundException('Case not found');
         }
+        this.requireOpenCase(patientCase);
         await this.requirePaidCase(manager, caseId);
         const request = await manager.save(
           manager.create(TestRequest, {
@@ -786,6 +823,8 @@ export class CoordinatorService {
     try {
       return await this.auditService.transaction(async (manager) => {
         await this.assignedCase(manager, coordinatorId, dto.caseId);
+        this.requireOpenCase(await this.lockCase(manager, dto.caseId));
+        this.checkFutureSlot(dto.followupDate, dto.followupTime);
         const followup = manager.create(FollowUpSchedule, {
           caseId: dto.caseId,
           followupDate: dto.followupDate,
@@ -848,8 +887,20 @@ export class CoordinatorService {
               'An outcome is required to complete the follow-up',
             );
           }
-          followup.followupDate = dto.followupDate ?? followup.followupDate;
-          followup.followupTime = dto.followupTime ?? followup.followupTime;
+          if (status === 'scheduled') {
+            this.requireOpenCase(await this.lockCase(manager, followup.caseId));
+          }
+          const date = dto.followupDate ?? followup.followupDate;
+          const time = dto.followupTime ?? followup.followupTime;
+          // Overdue follow-ups can still be completed; only a new slot is checked.
+          if (
+            date !== followup.followupDate ||
+            time.slice(0, 5) !== followup.followupTime.slice(0, 5)
+          ) {
+            this.checkFutureSlot(date, time);
+          }
+          followup.followupDate = date;
+          followup.followupTime = time;
           followup.note = dto.note ?? followup.note;
           followup.status = status;
           followup.outcome = outcome;
@@ -1045,6 +1096,18 @@ export class CoordinatorService {
     return await repo.save(profile);
   }
 
+  // Follow-up dates and times are entered in Bangladesh local time.
+  private checkFutureSlot(date: string, time: string) {
+    const now = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date());
+    if (`${date} ${time.slice(0, 5)}` <= now) {
+      throw new BadRequestException('Follow-up date and time must be in the future');
+    }
+  }
+
   private shortId() {
     return randomBytes(7).toString('base64url');
   }
@@ -1075,6 +1138,13 @@ export class CoordinatorService {
     return patientCase;
   }
 
+  // Call with the case row locked, so it cannot be closed at the same time.
+  private requireOpenCase(patientCase: PatientCases) {
+    if (patientCase.status === 'closed') {
+      throw new ConflictException('This case is closed');
+    }
+  }
+
   private async requirePaidCase(manager: EntityManager, caseId: string) {
     if (
       !(await manager.existsBy(Payments, {
@@ -1091,6 +1161,7 @@ export class CoordinatorService {
     patientCase: PatientCases,
     coordinatorId: string,
   ) {
+    this.requireOpenCase(patientCase);
     await this.requirePaidCase(manager, patientCase.caseId);
     if (
       patientCase.coordinatorId &&

@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { DoctorAdvice } from '../doctors/entities/doctor-advice.entity.js';
+import { DoctorProfile } from '../doctors/entities/doctor-profile.entity.js';
 import { Doctors } from '../doctors/entities/doctors.entity.js';
 import { PatientsService } from './patients.service.js';
 import { PatientCases } from './entities/patient-cases.entity.js';
@@ -21,6 +22,8 @@ export class PatientCasesService {
     private readonly casesRepo: Repository<PatientCases>,
     @InjectRepository(Doctors)
     private readonly doctorsRepo: Repository<Doctors>,
+    @InjectRepository(DoctorProfile)
+    private readonly profilesRepo: Repository<DoctorProfile>,
     @InjectRepository(DoctorAdvice)
     private readonly adviceRepo: Repository<DoctorAdvice>,
     private readonly patientsService: PatientsService,
@@ -42,6 +45,14 @@ export class PatientCasesService {
 
     if (!doctor) {
       throw new NotFoundException('Doctor not found');
+    }
+
+    const approvedProfile = await this.profilesRepo.findOne({
+      where: { doctor_id: doctor.doctor_id, verification_status: 'APPROVED' },
+    });
+
+    if (!approvedProfile) {
+      throw new ConflictException('The selected doctor must have an approved profile');
     }
 
     const existingCase = await this.casesRepo.findOne({

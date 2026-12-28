@@ -9,11 +9,12 @@ import * as bcrypt from 'bcrypt';
 import { CreateAdminDto } from './dtos/create-admin.dto.js';
 import { BadRequestException, ConflictException, UnauthorizedException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import { Admins } from './entities/admins.entity.js';
 import { DoctorProfile } from '../doctors/entities/doctor-profile.entity.js';
 import { VerifyDoctorDto } from './dtos/verify-doctor.dto.js';
 import { UpdateAdminDto } from './dtos/update-admin.dto.js';
+import { ListCasesDto } from './dtos/list-cases.dto.js';
 
 @Injectable()
 export class AdminsService {
@@ -85,20 +86,51 @@ export class AdminsService {
     };
   }
 
+  // Medical details are left out; Admins only need enough to assign a case.
+  async getCases({ page, limit, status, unassigned }: ListCasesDto) {
+    const [data, total] = await this.caseRepo.findAndCount({
+      where: {
+        ...(status ? { status } : {}),
+        ...(unassigned
+          ? { coordinatorId: unassigned === 'true' ? IsNull() : Not(IsNull()) }
+          : {}),
+      },
+      relations: { patient: true, doctor: true, coordinator: true },
+      select: {
+        caseId: true, caseCode: true, status: true, createdAt: true,
+        doctorId: true, coordinatorId: true,
+        patient: { patientId: true, fullName: true },
+        doctor: { doctor_id: true, full_name: true },
+        coordinator: { coordinatorId: true, fullName: true },
+      },
+      order: { createdAt: 'DESC', caseId: 'ASC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
   async getAdminForLogin(email: string) {
     return await this.adminRepo.findOne({
-      where: { email },
+      where: { email: email.toLowerCase() },
       select: { admin_id: true, password: true },
     });
   }
 
+  // Only authentication may load the password hash.
   async getAdminForToken(id: number) {
-    return await this.adminRepo.findOne({ where: { admin_id: id } });
+    return await this.adminRepo.findOne({
+      where: { admin_id: id },
+      select: { admin_id: true, full_name: true, email: true, phone: true, password: true },
+    });
   }
 
   async updateOwnProfile(id: number, dto: UpdateAdminDto) {
     try {
-      const result = await this.adminRepo.update(id, dto);
+      const result = await this.adminRepo.update(id, {
+        ...dto,
+        email: dto.email?.toLowerCase(),
+      });
       if (!result.affected) throw new NotFoundException('Admin not found');
     } catch (error) {
       if (error instanceof QueryFailedError &&
@@ -107,7 +139,7 @@ export class AdminsService {
       }
       throw error;
     }
-    return await this.getAdminForToken(id);
+    return await this.adminRepo.findOne({ where: { admin_id: id } });
   }
 
   async getDoctorProfiles(page: number, limit: number, status: string) {
@@ -162,7 +194,11 @@ export class AdminsService {
   private async saveAdmin(dto: CreateAdminDto, repository: Repository<Admins>) {
     const hashedPassword = await bcrypt.hash(dto.password, 10);
     try {
-      const admin = repository.create({ ...dto, password: hashedPassword });
+      const admin = repository.create({
+        ...dto,
+        email: dto.email.toLowerCase(),
+        password: hashedPassword,
+      });
       const savedAdmin = await repository.save(admin);
       return {
         admin_id: savedAdmin.admin_id,

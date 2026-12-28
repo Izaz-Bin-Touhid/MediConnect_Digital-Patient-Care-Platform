@@ -92,8 +92,15 @@ Patient profile, case and payment files are together in `patient`. Authenticatio
 - Doctor registration is `POST /doctors`. Profile, advice and test-request APIs are under `/doctors` and require the logged-in Doctor's own records.
 - Doctors submit profiles through `POST /doctors/profiles/:id/submit`. Admins review them through `PATCH /admins/doctor-profiles/:id/verification`.
 - `GET /doctors/verified` lists approved doctors. `GET /auth/me` returns the logged-in account.
-- Admin account creation requires an existing Admin token. The initial Admin account must be provisioned separately.
+- Admin account creation requires an existing Admin token. Create the first one with `npm run admin:create` (see below).
 - Swagger UI is available at `http://localhost:3000/api`.
+
+## First Admin, case completion and browser access
+
+- `npm run admin:create` asks for the first Admin's name, email, phone and password. The tables must already exist. It changes nothing if any Admin exists. Without a terminal, set `FIRST_ADMIN_NAME`, `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PHONE` and `FIRST_ADMIN_PASSWORD` instead.
+- `GET /admins/cases?page=1&limit=10&status=submitted&unassigned=true` lists cases for Admins without medical details. `status` is `draft`, `submitted`, `ADVICE_GIVEN` or `closed`.
+- `PATCH /coordinator/cases/:caseId/complete` lets the assigned Coordinator close a case. Advice must be published, every test request declined or its report forwarded, and no follow-up still scheduled. A closed case accepts no new advice, tests or follow-ups.
+- `CORS_ORIGINS` in `.env` lists the frontend origins allowed in browsers, separated by commas. If it is empty, browser access from other origins stays blocked. Restart the app after changing it.
 
 ## Logging, configuration and advice publishing
 
